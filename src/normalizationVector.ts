@@ -1,8 +1,19 @@
+import { SharedReadCache } from '@gmod/shared-read-cache'
+
 import BinaryParser from './binary.ts'
 
 import type { BaseOpts, Reader } from './types.ts'
 
 const DOUBLE = 8
+
+// Values per read of the scan for a usable factor, 256 or 512 KB. A masked
+// chromosome arm is a few of these even at 100 bp.
+const SCAN_VALUES = 65_536
+
+/** Whether any factor can divide a count: 0 and NaN mask their bin. */
+export function hasUsableFactor(values: Float64Array) {
+  return values.some(v => v !== 0 && !Number.isNaN(v))
+}
 
 interface CachedValues {
   start: number
@@ -14,6 +25,8 @@ export default class NormalizationVector {
   // Holds the in-flight read, so the two concurrent `getValues` calls of a
   // same-chromosome pair share one read instead of both missing.
   private cache: CachedValues | undefined
+
+  private usableCache = new SharedReadCache<'usable', boolean>()
 
   private file: Reader
   private filePosition: number
@@ -71,6 +84,24 @@ export default class NormalizationVector {
     // the record filter drops it.
     const sliceStart = start - cache.start
     return values.subarray(sliceStart, sliceStart + (end - start))
+  }
+
+  /**
+   * Whether the vector holds any usable factor. Juicer writes one of nothing
+   * but NaN for a chromosome its balancing failed on, which masks every bin.
+   * Reads from the start only until it finds a factor, and answers from memory
+   * after that.
+   */
+  isUsable(opts?: BaseOpts) {
+    return this.usableCache.get('usable', opts?.signal, async signal => {
+      for (let start = 0; start < this.nValues; start += SCAN_VALUES) {
+        const n = Math.min(SCAN_VALUES, this.nValues - start)
+        if (hasUsableFactor(await this.readValues(start, n, { signal }))) {
+          return true
+        }
+      }
+      return false
+    })
   }
 
   private readRange(start: number, end: number, opts?: BaseOpts): CachedValues {

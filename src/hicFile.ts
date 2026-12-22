@@ -6,7 +6,7 @@ import { binWindow } from './binWindow.ts'
 import BinaryParser from './binary.ts'
 import BufferedFile from './bufferedFile.ts'
 import Matrix from './matrix.ts'
-import NormalizationVector from './normalizationVector.ts'
+import NormalizationVector, { hasUsableFactor } from './normalizationVector.ts'
 import { readerFromFilehandle } from './reader.ts'
 
 import type { ContactRecords } from './contactRecords.ts'
@@ -630,7 +630,14 @@ export class HicFile {
       nv1.getValues(offset1, end1, signalOpts),
       nv2.getValues(offset2, end2, signalOpts),
     ])
-    return { v1, v2, offset1, offset2 }
+    // A window with no usable factor is a masked stretch of a good vector, or
+    // any stretch of a failed one, which is as good as missing: applied, it
+    // would leave out every contact on the chromosome.
+    const [usable1, usable2] = await Promise.all([
+      hasUsableFactor(v1) || nv1.isUsable(signalOpts),
+      hasUsableFactor(v2) || nv2.isUsable(signalOpts),
+    ])
+    return usable1 && usable2 ? { v1, v2, offset1, offset2 } : undefined
   }
 
   async getBlocks(

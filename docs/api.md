@@ -85,10 +85,10 @@ A `HicRegion` has these fields:
 
 The call resolves to an object with these fields:
 
-| field                  | type             | description                                                                 |
-| ---------------------- | ---------------- | --------------------------------------------------------------------------- |
-| `records`              | `ContactRecords` | the contacts, as parallel arrays                                            |
-| `appliedNormalization` | `string`         | the normalization requested, or `'NONE'` when the file has no vector for it |
+| field                  | type             | description                                                                        |
+| ---------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `records`              | `ContactRecords` | the contacts, as parallel arrays                                                   |
+| `appliedNormalization` | `string`         | the normalization requested, or `'NONE'` when the file has no usable vector for it |
 
 `ContactRecords` holds three arrays:
 
@@ -114,7 +114,8 @@ with that bin.
 `appliedNormalization` names the scheme the reader applied. A file stores
 normalization vectors per (type, chromosome, unit, binsize), so a request for
 `'KR'` at a resolution that has no KR vector comes back as `'NONE'` with raw
-counts rather than failing.
+counts rather than failing. So does one whose vector holds no usable factor for
+the whole chromosome, which Juicer writes where its balancing failed.
 
 With a normalization applied, the reader divides each count by the product of
 its two bins' normalization factors. It leaves out every contact where that
