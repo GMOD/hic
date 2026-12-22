@@ -1,3 +1,9 @@
+## [3.1.0](https://github.com/GMOD/hic/compare/v3.0.0...v3.1.0) (2026-12-22)
+
+### Bug Fixes
+
+- A normalization vector with no usable factor reads as a missing one ([4e34cac](https://github.com/GMOD/hic/commit/4e34cacc7fef13d091b4d21ccfa29e2434d1003d))
+
 ## [3.0.0](https://github.com/GMOD/hic/compare/v2.4.0...v3.0.0) (2026-11-19)
 
 ### Bug Fixes
