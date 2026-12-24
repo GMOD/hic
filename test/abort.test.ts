@@ -139,9 +139,8 @@ test.each([
   },
 )
 
-// The pre-v9 walk logs and swallows a failed read, answering "no
-// normalization". An abort swallowed there would cache that answer for the
-// life of the file.
+// The pre-v9 walk answers "no normalization" for a section it can't parse. An
+// abort swallowed there would cache that answer for the life of the file.
 test('aborting the normalization-index walk does not cache an empty index', async () => {
   const { reader, hic } = await heldFile()
   await hic.getMetaData()

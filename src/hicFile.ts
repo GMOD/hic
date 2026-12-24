@@ -30,6 +30,24 @@ const DOUBLE = 8
 const FLOAT = 4
 const INT = 4
 
+// Most bytes the walk to the normalization index asks for in one read sized by a
+// count in the file. The entries of two million vectors fit. A larger index
+// takes several reads, and a corrupt count runs the parse off the buffer's end.
+const MAX_WALK_READ_BYTES = 64 * 1024 * 1024
+
+/**
+ * A count or position from that walk, checked before a read depends on it. A
+ * filehandle refuses an impossible read with a TypeError, which a dropped
+ * connection can also be; this throws a RangeError, as a DataView does for a
+ * corrupt file.
+ */
+function checked(what: string, n: number) {
+  if (!Number.isSafeInteger(n) || n < 0) {
+    throw new RangeError(`invalid ${what} in hic file: ${n}`)
+  }
+  return n
+}
+
 interface MasterIndexEntry {
   start: number
   size: number
@@ -924,13 +942,17 @@ export class HicFile {
         return await this.readNormExpectedValuesAndNormVectorIndex(opts)
       } catch (e) {
         throwIfAborted(opts.signal)
-        // Not "expected if the file has no norm vectors" — that case never
-        // arrives here. hic-straw's own IO threw a 416 for a read past EOF and
-        // this caught it; `generic-filehandle2` deliberately turns a 416 into an
-        // empty read so callers detect EOF from a short buffer instead of
-        // needing a stat, and LocalFile/BlobFile clamp for the same reason. So
-        // the read side owns that case now, and anything reaching here is a real
-        // failure worth printing.
+        // Only a section that doesn't parse, which a DataView and `checked`
+        // report as a RangeError, reads as "no normalization", and it is
+        // cached as that. A failed read rejects as it does on a v9 file, so
+        // the next call retries; cached, one dropped request would cost the
+        // file its normalizations for good.
+        //
+        // A file with no norm vectors never arrives here: a read past EOF comes
+        // back short, and the walk answers that itself.
+        if (!(e instanceof RangeError)) {
+          throw e
+        }
         console.error(e)
         return undefined
       }
@@ -965,11 +987,14 @@ export class HicFile {
       const data = await this.file.read(nviStart, INT, { signal })
       // Possible if there are no norm vectors. A legal v8 file, though uncommon.
       if (data.byteLength !== 0) {
-        const nEntries = new BinaryParser(new DataView(data)).getInt()
+        const nEntries = checked(
+          'index entry count',
+          new BinaryParser(new DataView(data)).getInt(),
+        )
         const found: NormVectorIndex = { entries: {}, types: ['NONE'] }
 
         let position = nviStart + INT
-        let requested = nEntries * 30
+        let requested = Math.min(nEntries * 30, MAX_WALK_READ_BYTES)
         let buf = await this.file.read(position, requested, { signal })
         let parser = new BinaryParser(new DataView(buf))
         for (let n = nEntries; n > 0; n--) {
@@ -977,7 +1002,7 @@ export class HicFile {
           // it would only return the same bytes again.
           if (parser.available() < 100 && buf.byteLength === requested) {
             position += parser.position
-            requested = Math.max(1000, n * 30)
+            requested = Math.min(Math.max(1000, n * 30), MAX_WALK_READ_BYTES)
             buf = await this.file.read(position, requested, { signal })
             parser = new BinaryParser(new DataView(buf))
           }
@@ -1122,7 +1147,7 @@ export class HicFile {
     const valueSize = version < 9 ? DOUBLE : FLOAT
     const file = new BufferedFile({ file: this.file, size: 256000 })
     const chunks = new Map<string, ExpectedChunk>()
-    const data = await file.read(start, INT, { signal })
+    const data = await file.read(checked('position', start), INT, { signal })
     // A file with no normalization at all ends where the normalized section
     // would start, so the count this is about to read is past EOF. A v9 file
     // that records no norm-vector-index position takes the v8 discovery path,
@@ -1131,7 +1156,10 @@ export class HicFile {
     if (data.byteLength < INT) {
       return { chunks, end: start }
     }
-    const nEntries = new BinaryParser(new DataView(data)).getInt()
+    const nEntries = checked(
+      'expected-value chunk count',
+      new BinaryParser(new DataView(data)).getInt(),
+    )
     if (nEntries > 0) {
       onProgress?.(0, nEntries)
     }
@@ -1143,18 +1171,29 @@ export class HicFile {
       const type = normalized ? parser.getString() : 'NONE'
       const unit = parser.getString()
       const binSize = parser.getInt()
-      const nValues = version < 9 ? parser.getInt() : parser.getLong()
+      const nValues = checked(
+        'expected value count',
+        version < 9 ? parser.getInt() : parser.getLong(),
+      )
       const valuesPosition = position + parser.position
-      const factorsPosition = valuesPosition + nValues * valueSize
+      const factorsPosition = checked(
+        'position',
+        valuesPosition + nValues * valueSize,
+      )
 
       parser = new BinaryParser(
         new DataView(await file.read(factorsPosition, INT, { signal })),
       )
-      const nFactors = parser.getInt()
+      const nFactors = checked('scale factor count', parser.getInt())
       const factorBytes = nFactors * (INT + valueSize)
+      const end = checked('position', factorsPosition + INT + factorBytes)
       parser = new BinaryParser(
         new DataView(
-          await file.read(factorsPosition + INT, factorBytes, { signal }),
+          await file.read(
+            factorsPosition + INT,
+            Math.min(factorBytes, MAX_WALK_READ_BYTES),
+            { signal },
+          ),
         ),
       )
       const chrScaleFactors = new Map<number, number>()
@@ -1175,7 +1214,7 @@ export class HicFile {
         nValues,
         chrScaleFactors,
       })
-      position = factorsPosition + INT + factorBytes
+      position = end
       onProgress?.(done + 1, nEntries)
     }
     return { chunks, end: position }
