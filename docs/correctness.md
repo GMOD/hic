@@ -70,5 +70,5 @@ entirely, the file ends where `skipExpectedValues`'s first read would start.
 That read comes back short, and the unguarded `getInt()` throws a bare
 `RangeError` before the walk reaches the check two calls later.
 
-This package's `skipExpectedValues` (in `src/hicFile.ts`) also checks the
+This package's `walkExpectedSection` (in `src/hicFile.ts`) also checks the
 length of its first read.
