@@ -2,12 +2,10 @@ export default class BinaryParser {
   position = 0
   private view: DataView
   private length: number
-  private littleEndian: boolean
 
-  constructor(dataView: DataView, littleEndian = true) {
+  constructor(dataView: DataView) {
     this.view = dataView
     this.length = dataView.byteLength
-    this.littleEndian = littleEndian
   }
 
   available() {
@@ -21,13 +19,13 @@ export default class BinaryParser {
   }
 
   getShort() {
-    const ret = this.view.getInt16(this.position, this.littleEndian)
+    const ret = this.view.getInt16(this.position, true)
     this.position += 2
     return ret
   }
 
   getInt() {
-    const ret = this.view.getInt32(this.position, this.littleEndian)
+    const ret = this.view.getInt32(this.position, true)
     this.position += 4
     return ret
   }
@@ -39,13 +37,10 @@ export default class BinaryParser {
   // through a throwaway 8-element array, which is a per-entry allocation in the
   // block-index parse loop.
   getLong() {
-    const p = this.position
-    const le = this.littleEndian
-    const first = this.view.getUint32(p, le)
-    const second = this.view.getUint32(p + 4, le)
+    const low = this.view.getUint32(this.position, true)
+    const high = this.view.getUint32(this.position + 4, true)
     this.position += 8
-    // little-endian puts the low word first, big-endian the high word
-    return le ? second * 0x1_0000_0000 + first : first * 0x1_0000_0000 + second
+    return high * 0x1_0000_0000 + low
   }
 
   getString() {
@@ -59,13 +54,13 @@ export default class BinaryParser {
   }
 
   getFloat() {
-    const ret = this.view.getFloat32(this.position, this.littleEndian)
+    const ret = this.view.getFloat32(this.position, true)
     this.position += 4
     return ret
   }
 
   getDouble() {
-    const ret = this.view.getFloat64(this.position, this.littleEndian)
+    const ret = this.view.getFloat64(this.position, true)
     this.position += 8
     return ret
   }

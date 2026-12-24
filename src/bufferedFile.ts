@@ -14,9 +14,9 @@ export default class BufferedFile {
   private bufferLength = 0
   private buffer: ArrayBuffer | undefined
 
-  constructor(args: { file: Reader; size?: number }) {
+  constructor(args: { file: Reader; size: number }) {
     this.file = args.file
-    this.size = args.size ?? 64000
+    this.size = args.size
   }
 
   async read(

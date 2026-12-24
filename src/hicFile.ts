@@ -253,8 +253,6 @@ export class HicFile {
   private normVectorIndexSize = -1
 
   private version = 0
-  private genomeId = ''
-  private footerPosition = 0
   // Where the raw (NONE) expected values begin, right after the master index.
   private expectedValuesPosition = 0
   // Where the file's normalization data begins, and so also where a file
@@ -384,11 +382,9 @@ export class HicFile {
 
     throwIfAborted(signal)
     this.version = version
-    this.footerPosition = footerPosition
     this.expectedValuesPosition = expectedValuesPosition
     this.masterIndex = masterIndex
     this.normExpectedValueVectorsPosition = normExpectedValueVectorsPosition
-    this.genomeId = genomeId
     this.normVectorIndexPosition = normVectorIndexPosition
     this.normVectorIndexSize = normVectorIndexSize
     this.chromosomes = chromosomes
