@@ -70,3 +70,27 @@ test.each(['chr1', 'constructor'])(
     expect(records.bin1.length).toBe(0)
   },
 )
+
+// A view panned past a chromosome's start asks for bins below 0
+test.each(['NONE', 'KR'])(
+  'a region starting before the chromosome answers the bins it does cover, %s',
+  async normalization => {
+    const hic = open()
+    const end = 20_000_000
+    const fetch = (x: HicRegion, y: HicRegion) =>
+      hic.getContactRecords(normalization, x, y, RES)
+    const inRange = { chr: '1', start: 0, end }
+    const early = { chr: '1', start: -5 * RES, end }
+
+    const expected = await fetch(inRange, inRange)
+    expect(expected.records.bin1.length).toBeGreaterThan(0)
+    expect(await fetch(early, early)).toEqual(expected)
+    expect(await fetch(early, inRange)).toEqual(expected)
+  },
+)
+
+test('a region wholly before the chromosome answers empty', async () => {
+  const r = region(-20 * RES)
+  const { records } = await open().getContactRecords('KR', r, r, RES)
+  expect(records.bin1.length).toBe(0)
+})

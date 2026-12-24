@@ -17,6 +17,9 @@ import type { HicRegion } from './types.ts'
  * vector slice over `[floor(start/binsize), ceil(end/binsize))` — so
  * `rec.bin1 - norm.offset1` indexes exactly the values that were fetched.
  *
+ * Clamped at 0, since no bin lies before the chromosome and a normalization
+ * vector cannot be sliced from a negative offset.
+ *
  * Lives in its own module because both the record filter (`hicFile`) and the
  * block-number selection (`matrixZoomData`) must agree on the window: widening
  * only one of them still drops records, since a bin can sit in a block the
@@ -24,7 +27,7 @@ import type { HicRegion } from './types.ts'
  */
 export function binWindow(region: HicRegion, binsize: number) {
   return [
-    Math.floor(region.start / binsize),
-    Math.ceil(region.end / binsize),
+    Math.max(0, Math.floor(region.start / binsize)),
+    Math.max(0, Math.ceil(region.end / binsize)),
   ] as const
 }
