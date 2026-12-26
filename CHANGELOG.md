@@ -1,3 +1,18 @@
+## [3.1.1](https://github.com/GMOD/hic/compare/v3.1.0...v3.1.1) (2026-12-26)
+
+### Bug Fixes
+
+- A normalized query starting before the chromosome keeps its contacts ([5f62f12](https://github.com/GMOD/hic/commit/5f62f12a32a008f792ea4429f8481e2d1acfe577))
+- A failed read of a pre-v9 normalization index is retried, not cached ([a6178da](https://github.com/GMOD/hic/commit/a6178da314a9a2377cab129ff4ef749a6577deda))
+
+### Documentation
+
+- Name the function that checks for a missing normalization section ([d3dd9c2](https://github.com/GMOD/hic/commit/d3dd9c25a6dcbc8b5c520f74ef6f0874fae00170))
+
+### Refactoring
+
+- Drop the parser's big-endian mode and other state nothing reads ([0289bce](https://github.com/GMOD/hic/commit/0289bce70524a526e248c6ed4bb6de5f465f610c))
+
 ## [3.1.0](https://github.com/GMOD/hic/compare/v3.0.0...v3.1.0) (2026-12-22)
 
 ### Bug Fixes
